@@ -2,6 +2,7 @@
  * Live Firestore Dashboard Query Service (Phase 03)
  * - ZERO static/fake numbers.
  * - Strict institutionId multi-tenant scoping.
+ * - Single-field queries + client-side filtering (ZERO composite indexes required).
  * - Lightweight in-memory TTL cache to minimize redundant Firestore reads.
  */
 import {
@@ -10,7 +11,6 @@ import {
   where,
   getDocs,
   getCountFromServer,
-  orderBy,
   limit,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { initFirebase } from "./firebase-init.js";
@@ -109,10 +109,10 @@ export async function loadAdminDashboard(session) {
     totalTeachers,
     totalEmployees,
     residentialCount,
-    todayAtt,
+    allAtt,
     todayPayments,
-    todayExpenses,
-    openInvoices,
+    allExpenses,
+    allInvoices,
     examsList,
     noticesList,
     auditList,
@@ -121,15 +121,18 @@ export async function loadAdminDashboard(session) {
     safeCount("teachers", [where("institutionId", "==", instId)]),
     safeCount("employees", [where("institutionId", "==", instId)]),
     safeCount("residential", [where("institutionId", "==", instId)]),
-    safeList("attendance", [where("institutionId", "==", instId), where("date", "==", today), limit(1000)]),
+    safeList("attendance", [where("institutionId", "==", instId), limit(1000)]),
     safeList("payments", [where("institutionId", "==", instId), limit(200)]),
-    safeList("expenses", [where("institutionId", "==", instId), where("date", "==", today), limit(200)]),
-    safeList("invoices", [where("institutionId", "==", instId), where("dueAmount", ">", 0), limit(500)]),
+    safeList("expenses", [where("institutionId", "==", instId), limit(200)]),
+    safeList("invoices", [where("institutionId", "==", instId), limit(500)]),
     safeList("exams", [where("institutionId", "==", instId), limit(10)]),
     safeList("notices", [where("institutionId", "==", instId), limit(5)]),
-    safeList("audit_logs", [where("institutionId", "==", instId), orderBy("createdAt", "desc"), limit(8)]),
+    safeList("audit_logs", [where("institutionId", "==", instId), limit(8)]),
   ]);
 
+  const todayAtt = allAtt.filter((a) => a.date === today);
+  const todayExpenses = allExpenses.filter((e) => e.date === today);
+  const openInvoices = allInvoices.filter((i) => (Number(i.dueAmount) || 0) > 0);
   const presentCount = todayAtt.filter((a) => a.state === "present").length;
   const absentCount = todayAtt.filter((a) => a.state === "absent").length;
   const incomeToday = sumField(todayPayments, "amount");
@@ -163,16 +166,17 @@ export async function loadTeacherDashboard(session) {
 
   const instId = session.institutionId;
   const today = todayIsoDate();
-  const [classes, routines, attendance, lessons, academicRecords, exams, notices] = await Promise.all([
+  const [classes, routines, allAtt, lessons, academicRecords, exams, notices] = await Promise.all([
     safeList("classes", [where("institutionId", "==", instId), limit(50)]),
     safeList("routines", [where("institutionId", "==", instId), limit(30)]),
-    safeList("attendance", [where("institutionId", "==", instId), where("date", "==", today), limit(500)]),
+    safeList("attendance", [where("institutionId", "==", instId), limit(500)]),
     safeList("lessons", [where("institutionId", "==", instId), limit(10)]),
     safeList("academic_records", [where("institutionId", "==", instId), limit(10)]),
     safeList("exams", [where("institutionId", "==", instId), limit(10)]),
     safeList("notices", [where("institutionId", "==", instId), limit(5)]),
   ]);
 
+  const attendance = allAtt.filter((a) => a.date === today);
   const present = attendance.filter((a) => a.state === "present").length;
   const assignedIds = session.assignedClassIds || [];
   const myClasses = assignedIds.length ? classes.filter((c) => assignedIds.includes(c.id)) : classes;
@@ -204,7 +208,7 @@ export async function loadAccountantDashboard(session) {
   const instId = session.institutionId;
   const today = todayIsoDate();
   const [payments, expenses, invoices, salaries] = await Promise.all([
-    safeList("payments", [where("institutionId", "==", instId), orderBy("paidAt", "desc"), limit(100)]),
+    safeList("payments", [where("institutionId", "==", instId), limit(100)]),
     safeList("expenses", [where("institutionId", "==", instId), limit(100)]),
     safeList("invoices", [where("institutionId", "==", instId), limit(500)]),
     safeList("salaries", [where("institutionId", "==", instId), limit(100)]),
@@ -237,16 +241,17 @@ export async function loadGuardianDashboard(session) {
 
   const instId = session.institutionId;
   const linkedIds = session.linkedStudentIds || [];
-  const [students, attendance, lessons, results, academicRecords, invoices, notices] = await Promise.all([
+  const [students, attendance, lessons, allResults, academicRecords, invoices, notices] = await Promise.all([
     safeList("students", [where("institutionId", "==", instId), limit(50)]),
     safeList("attendance", [where("institutionId", "==", instId), limit(100)]),
     safeList("lessons", [where("institutionId", "==", instId), limit(10)]),
-    safeList("results", [where("institutionId", "==", instId), where("status", "==", "published"), limit(20)]),
+    safeList("results", [where("institutionId", "==", instId), limit(20)]),
     safeList("academic_records", [where("institutionId", "==", instId), limit(10)]),
     safeList("invoices", [where("institutionId", "==", instId), limit(50)]),
     safeList("notices", [where("institutionId", "==", instId), limit(5)]),
   ]);
 
+  const results = allResults.filter((r) => r.status === "published");
   const myChildren = linkedIds.length ? students.filter((s) => linkedIds.includes(s.id)) : [];
   const dueTotal = sumField(invoices.filter((i) => !linkedIds.length || linkedIds.includes(i.studentId)), "dueAmount");
 
@@ -276,15 +281,17 @@ export async function loadMushrefDashboard(session) {
 
   const instId = session.institutionId;
   const today = todayIsoDate();
-  const [residential, attendance, rooms, meals, leaves, gateLogs] = await Promise.all([
+  const [residential, allAtt, rooms, allMeals, leaves, gateLogs] = await Promise.all([
     safeList("residential", [where("institutionId", "==", instId), limit(500)]),
-    safeList("attendance", [where("institutionId", "==", instId), where("date", "==", today), limit(500)]),
+    safeList("attendance", [where("institutionId", "==", instId), limit(500)]),
     safeList("rooms", [where("institutionId", "==", instId), limit(100)]),
-    safeList("meals", [where("institutionId", "==", instId), where("date", "==", today), limit(20)]),
+    safeList("meals", [where("institutionId", "==", instId), limit(20)]),
     safeList("leave_requests", [where("institutionId", "==", instId), limit(100)]),
     safeList("gate_logs", [where("institutionId", "==", instId), limit(50)]),
   ]);
 
+  const attendance = allAtt.filter((a) => a.date === today);
+  const meals = allMeals.filter((m) => m.date === today);
   const totalSeats = sumField(rooms, "capacity");
   const occupiedSeats = sumField(rooms, "occupied");
   const pendingLeaves = leaves.filter((l) => l.status === "pending_mushref");
@@ -313,13 +320,14 @@ export async function loadGatekeeperDashboard(session) {
   if (hit) return hit;
 
   const instId = session.institutionId;
-  const [gateLogs, leaves, visitors, complaints] = await Promise.all([
-    safeList("gate_logs", [where("institutionId", "==", instId), orderBy("loggedAt", "desc"), limit(100)]),
-    safeList("leave_requests", [where("institutionId", "==", instId), where("status", "==", "approved_for_gate"), limit(100)]),
+  const [gateLogs, allLeaves, visitors, complaints] = await Promise.all([
+    safeList("gate_logs", [where("institutionId", "==", instId), limit(100)]),
+    safeList("leave_requests", [where("institutionId", "==", instId), limit(100)]),
     safeList("visitors", [where("institutionId", "==", instId), limit(50)]),
     safeList("complaints", [where("institutionId", "==", instId), limit(30)]),
   ]);
 
+  const leaves = allLeaves.filter((l) => l.status === "approved_for_gate");
   const inCount = gateLogs.filter((g) => g.direction === "in").length;
   const outCount = gateLogs.filter((g) => g.direction === "out").length;
 
