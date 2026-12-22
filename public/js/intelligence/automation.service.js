@@ -15,8 +15,8 @@ import {
   orderBy,
   limit,
   serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 import { logAuditEvent } from "../audit-service.js";
 
 // Approved Server-Side Automation Templates (No arbitrary code, no auto-payment, no unapproved result publish)
