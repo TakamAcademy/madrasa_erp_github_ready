@@ -930,3 +930,187 @@ th {
   max-width: 340px;
   width: 100%;
 }
+
+
+/* v1.3 Prayer Tracker & Live Clock */
+.topbar-clock {
+  display: inline-flex;
+  align-items: center;
+  background: #e6f5ee;
+  color: #064e3b;
+  border: 1px solid #a7f3d0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+.topbar-clock.hidden { display: none; }
+
+.prayer-card-main {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 16px;
+  border: 1px solid #dce6e0;
+  box-shadow: 0 4px 16px rgba(6, 78, 59, 0.08);
+}
+.prayer-top-badge {
+  background: #d1fae5;
+  color: #065f46;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.prayer-title { margin: 0 0 6px; font-size: 1.12rem; color: #064e3b; }
+.prayer-sub { margin: 0 0 12px; font-size: 0.82rem; color: #475569; line-height: 1.5; }
+.prayer-date-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 700; }
+.prayer-date-row input { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.9rem; }
+.prayer-formula-box {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  color: #1e293b;
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
+.prayer-lock-banner {
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #065f46;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.prayer-group {
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid #e2e8f0;
+}
+.prayer-group.father { background: #f0f9ff; border-color: #bae6fd; }
+.prayer-group.mother { background: #fefce8; border-color: #fde68a; }
+.prayer-group.student { background: #ecfdf5; border-color: #a7f3d0; }
+.prayer-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.prayer-pill {
+  color: #fff;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.prayer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.prayer-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.prayer-check.locked { opacity: 0.78; }
+.prayer-study-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.prayer-study-box label { display: block; font-weight: 700; margin-bottom: 6px; font-size: 0.86rem; }
+.prayer-study-box select { width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid #cbd5e1; }
+.prayer-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.prayer-mini {
+  border-radius: 14px;
+  padding: 10px;
+  text-align: center;
+  border: 1px solid #e2e8f0;
+}
+.prayer-mini small { display: block; font-size: 0.75rem; font-weight: 600; margin-bottom: 2px; }
+.prayer-mini strong { font-size: 1rem; }
+.prayer-mini.blue { background: #f0f9ff; color: #0369a1; border-color: #bae6fd; }
+.prayer-mini.amber { background: #fefce8; color: #b45309; border-color: #fde68a; }
+.prayer-mini.green { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.prayer-mini.slate { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
+.prayer-mini.red { background: #fef2f2; color: #be123c; border-color: #fecaca; }
+.prayer-mini.purple { background: #f5f3ff; color: #5b21b6; border-color: #ddd6fe; }
+
+.prayer-hero-card {
+  background: linear-gradient(155deg, #065f46, #047857);
+  color: #fff;
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 8px 22px rgba(4, 47, 34, 0.2);
+}
+.prayer-hero-card h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.prayer-hero-card p { margin: 0 0 12px; font-size: 0.82rem; color: #d1fae5; }
+.prayer-hero-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.prayer-gold-sel {
+  background: #fde68a;
+  color: #451a03;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  flex: 1;
+  min-width: 190px;
+}
+.prayer-year-inp {
+  background: #fff;
+  color: #064e3b;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 10px;
+  width: 86px;
+  font-weight: 700;
+  text-align: center;
+}
+.prayer-hero-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.ph-kpi {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+}
+.ph-kpi small { display: block; font-size: 0.74rem; color: #d1fae5; }
+.ph-kpi strong { font-size: 1.25rem; color: #fff; }
+
+.adab-row { display: flex; justify-content: space-between; font-size: 0.86rem; font-weight: 700; margin-bottom: 5px; }
+.adab-bar { height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+.adab-bar span { display: block; height: 100%; border-radius: 999px; }
+.prayer-note-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+}
+.prayer-note-card.gold { background: #fefce8; border: 1px solid #fde68a; }
+.prayer-note-card.blue { background: #f0f9ff; border: 1px solid #bae6fd; }

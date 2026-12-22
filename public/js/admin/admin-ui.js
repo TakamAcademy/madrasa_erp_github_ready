@@ -609,12 +609,33 @@ export async function renderAdminSettingsView(container, session) {
           <div class="form-group"><label>Result নীতি (Pass Marks)</label><input name="defaultPassMarks" type="number" value="${esc(s.defaultPassMarks ?? 40)}" /></div>
           <div class="form-group"><label>Primary Theme Color</label><input name="primaryColor" type="color" value="${esc(s.primaryColor || "#064e3b")}" /></div>
           <div class="form-group"><label>Gold Accent Color</label><input name="accentColor" type="color" value="${esc(s.accentColor || "#c99a2e")}" /></div>
+          <div class="form-group">
+            <label>⏰ লাইভ ঘড়ি ও তারিখ প্রদর্শন</label>
+            <select name="topbarClockMode" id="topbarClockModeSel">
+              <option value="all" ${(s.topbarClockMode || "all") === "all" ? "selected" : ""}>সকল প্যানেলে দেখান</option>
+              <option value="off" ${s.topbarClockMode === "off" ? "selected" : ""}>বন্ধ রাখুন (কোথাও না)</option>
+              <option value="admin_only" ${s.topbarClockMode === "admin_only" ? "selected" : ""}>শুধু অ্যাডমিন প্যানেলে</option>
+              <option value="staff_only" ${s.topbarClockMode === "staff_only" ? "selected" : ""}>শুধু স্টাফ প্যানেলে (অভিভাবক বাদে)</option>
+              <option value="custom" ${s.topbarClockMode === "custom" ? "selected" : ""}>নির্দিষ্ট প্যানেল বাছাই করুন</option>
+            </select>
+            <div id="clockPanelsWrap" style="margin-top:8px;display:${s.topbarClockMode === "custom" ? "flex" : "none"};flex-wrap:wrap;gap:8px;font-size:0.82rem;">
+              ${[["admin","অ্যাডমিন"],["teacher","শিক্ষক"],["accountant","হিসাবরক্ষক"],["guardian","অভিভাবক"],["mushref","মুশরেফ"],["gatekeeper","গেটকিপার"]].map(([k,lbl]) => {
+                const arr = Array.isArray(s.topbarClockPanels) ? s.topbarClockPanels : ["admin","teacher","guardian"];
+                return `<label style="display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" name="clockPanel" value="${k}" ${arr.includes(k) ? "checked" : ""} />${lbl}</label>`;
+              }).join("")}
+            </div>
+          </div>
           <div class="modal-form-actions">
             <button type="submit" class="btn btn-primary btn-sm" style="width:auto;">সেটিংস সংরক্ষণ করুন</button>
           </div>
         </form>
       </div>
     `;
+    const cmSel = document.getElementById("topbarClockModeSel");
+    const cpWrap = document.getElementById("clockPanelsWrap");
+    if (cmSel && cpWrap) {
+      cmSel.onchange = () => { cpWrap.style.display = cmSel.value === "custom" ? "flex" : "none"; };
+    }
     document.getElementById("sysSettingsForm").onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
@@ -630,6 +651,8 @@ export async function renderAdminSettingsView(container, session) {
           defaultPassMarks: Number(f.defaultPassMarks.value || 40),
           primaryColor: f.primaryColor.value,
           accentColor: f.accentColor.value,
+          topbarClockMode: f.topbarClockMode ? f.topbarClockMode.value : "all",
+          topbarClockPanels: Array.from(f.querySelectorAll('input[name="clockPanel"]:checked')).map((el) => el.value),
         };
         const logoFile = document.getElementById("logoFileInput").files?.[0];
         if (logoFile) {
@@ -638,6 +661,9 @@ export async function renderAdminSettingsView(container, session) {
         await saveInstitutionSettings(session.institutionId, payload, session);
         if (typeof window.applyInstitutionBranding === "function") {
           window.applyInstitutionBranding(payload);
+        }
+        if (typeof window.applyTopbarClockSettings === "function") {
+          window.applyTopbarClockSettings(payload);
         }
         showToast("সিস্টেম সেটিংস সফলভাবে সংরক্ষিত হয়েছে।");
       } catch (err) {

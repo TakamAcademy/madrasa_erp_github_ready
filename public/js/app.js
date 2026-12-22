@@ -53,6 +53,7 @@ import { renderGatekeeperModule } from "./gatekeeper/gatekeeper-ui.js";
 import { renderDeveloperBuilderView } from "./developer/developer-builder-ui.js";
 import { renderOperationsView } from "./operations/operations-ui.js";
 import { renderIntelligencePanel } from "./intelligence/intelligence-ui.js";
+import { renderGuardianPrayerView, renderStaffPrayerView } from "./prayer-tracker-ui.js";
 
 const state = {
   session: null,
@@ -392,10 +393,14 @@ async function navigateTo(itemId) {
   const { item } = findNavItemById(state.panelKey, itemId);
   const content = el("contentArea");
 
-  if (state.panelKey === "teacher") {
+  if (state.panelKey === "teacher" && item?.teacherSpecial === "prayer") {
+    await renderStaffPrayerView(content, state.session);
+  } else if (state.panelKey === "teacher") {
     await renderTeacherModule(content, item?.teacherModule || "dashboard", state.session);
   } else if (state.panelKey === "accountant") {
     await renderAccountantModule(content, item?.accountantModule || "dashboard", state.session);
+  } else if (state.panelKey === "guardian" && item?.guardianSpecial === "prayer") {
+    await renderGuardianPrayerView(content, state.session);
   } else if (state.panelKey === "guardian") {
     await renderGuardianModule(content, item?.guardianModule || "dashboard", state.session);
   } else if (state.panelKey === "mushref") {
@@ -406,6 +411,8 @@ async function navigateTo(itemId) {
     await renderDashboardView();
   } else if (state.panelKey === "admin" && item.adminModule) {
     await renderAdminModuleView(content, item.adminModule, state.session);
+  } else if (state.panelKey === "admin" && item.adminSpecial === "prayer") {
+    await renderStaffPrayerView(content, state.session);
   } else if (state.panelKey === "admin" && item.adminSpecial === "users") {
     await renderAdminUsersView(content, state.session);
   } else if (state.panelKey === "admin" && item.adminSpecial === "reports") {
@@ -462,6 +469,7 @@ function bindEvents() {
       btn.textContent = "যাচাই হচ্ছে...";
       const session = await loginWithEmail(el("loginIdentifier").value.trim(), el("loginPassword").value);
       enterSession(session);
+    initTopbarClock(session);
     if (isBiometricLocked() && el("bioLockOverlay")) {
       el("bioLockOverlay").classList.remove("hidden");
     }
@@ -616,6 +624,7 @@ function init() {
       return;
     }
     enterSession(session);
+    initTopbarClock(session);
     if (isBiometricLocked() && el("bioLockOverlay")) {
       el("bioLockOverlay").classList.remove("hidden");
     }
@@ -623,3 +632,60 @@ function init() {
 }
 
 init();
+
+
+// Live Bengali Clock & Date controlled from Admin Settings
+let _clockTimer = null;
+let _clockSettings = { topbarClockMode: "all", topbarClockPanels: ["admin", "teacher", "guardian"] };
+
+function shouldShowClock(panelKey) {
+  const mode = _clockSettings.topbarClockMode || "all";
+  if (mode === "off") return false;
+  if (mode === "all") return true;
+  if (mode === "admin_only") return panelKey === "admin";
+  if (mode === "staff_only") return panelKey !== "guardian";
+  if (mode === "custom") {
+    const arr = Array.isArray(_clockSettings.topbarClockPanels) ? _clockSettings.topbarClockPanels : [];
+    return arr.includes(panelKey);
+  }
+  return true;
+}
+
+function updateClockText() {
+  const box = el("topbarClock");
+  if (!box) return;
+  if (!state.panelKey || !shouldShowClock(state.panelKey)) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const now = new Date();
+  const months = ["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"];
+  const bn = (n) => String(n).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+  let h = now.getHours();
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  const min = String(now.getMinutes()).padStart(2, "0");
+  const sec = String(now.getSeconds()).padStart(2, "0");
+  box.textContent = `📅 ${bn(now.getDate())} ${months[now.getMonth()]} ${bn(now.getFullYear())} • ⏰ ${bn(h)}:${bn(min)}:${bn(sec)} ${ampm}`;
+}
+
+window.applyTopbarClockSettings = (s) => {
+  if (s) {
+    _clockSettings = {
+      topbarClockMode: s.topbarClockMode || "all",
+      topbarClockPanels: Array.isArray(s.topbarClockPanels) ? s.topbarClockPanels : ["admin", "teacher", "guardian"],
+    };
+  }
+  updateClockText();
+};
+
+async function initTopbarClock(session) {
+  try {
+    const s = await loadInstitutionSettings(session.institutionId);
+    window.applyTopbarClockSettings(s);
+  } catch {
+    updateClockText();
+  }
+  if (!_clockTimer) _clockTimer = setInterval(updateClockText, 1000);
+}
