@@ -15,7 +15,7 @@ import {
   query,
   where,
   serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db } from "../firebase-init.js";
 import { isFirebaseConfigured } from "../firebase-config.js";
 import { writeAuditLog } from "../audit-service.js";
