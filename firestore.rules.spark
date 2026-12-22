@@ -56,7 +56,7 @@ service cloud.firestore {
       allow read: if isStaff()
         || (colName in ['attendance', 'lessons', 'academic_records', 'results', 'invoices', 'payments', 'leave_requests', 'gate_logs', 'residential', 'prayer_logs']
             && isGuardianOf(resource.data.studentId))
-        || (colName in ['notices', 'exams', 'routines', 'classes'] && isActive());
+        || (colName in ['notices', 'exams', 'routines', 'classes', 'notifications'] && isActive());
       allow create: if isStaff()
         || (colName in ['leave_requests', 'prayer_logs']
             && isGuardianOf(request.resource.data.studentId));

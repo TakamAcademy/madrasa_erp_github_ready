@@ -33,6 +33,7 @@ import {
   loadMushrefDashboard,
   loadGatekeeperDashboard,
   fetchNotificationsForSession,
+  loadLiveWorkflowBadges,
   fetchCollectionPreview,
   clearDashboardCache,
   toBnNumber,
@@ -230,19 +231,145 @@ function renderSidebar() {
   });
 }
 
+function renderLiveBadgesStrip(wf, pk) {
+  if (!wf) return "";
+  const badges = [];
+  if (pk === "teacher" || pk === "admin") {
+    const prayerRoute = pk === "teacher" ? "t_prayer" : "admin_prayer";
+    if (wf.prayerTodayCount > 0) {
+      badges.push(`<button type="button" data-wf-route="${prayerRoute}" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid #dc2626;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:0.82rem;cursor:pointer;">
+        <span style="width:9px;height:9px;border-radius:50%;background:#dc2626;display:inline-block;"></span>
+        নামাজ রিপোর্ট (আজ ${toBnNumber(wf.prayerTodayCount)}টি নতুন)
+      </button>`);
+    }
+  }
+  if (pk === "teacher" && wf.pendingTeacherCount > 0) {
+    badges.push(`<button type="button" data-wf-route="t_leave" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-weight:700;font-size:0.82rem;cursor:pointer;">
+      <span style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
+      ছুটির আবেদন (শিক্ষক যাচাই: ${toBnNumber(wf.pendingTeacherCount)}টি)
+    </button>`);
+  }
+  if (pk === "mushref" && wf.pendingMushrefCount > 0) {
+    badges.push(`<button type="button" data-wf-route="m_leave" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-weight:700;font-size:0.82rem;cursor:pointer;">
+      <span style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
+      ছুটির আবেদন (মুশরেফ যাচাই: ${toBnNumber(wf.pendingMushrefCount)}টি)
+    </button>`);
+  }
+  if (pk === "gatekeeper" && wf.readyForGateCount > 0) {
+    badges.push(`<button type="button" data-wf-route="gk_leaves" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-weight:700;font-size:0.82rem;cursor:pointer;">
+      <span style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
+      গেট পাস অনুমোদিত (${toBnNumber(wf.readyForGateCount)}জন প্রস্তুত)
+    </button>`);
+  }
+  if (pk === "admin" && wf.totalActiveLeaves > 0) {
+    badges.push(`<button type="button" data-wf-route="leave_requests" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid #d97706;background:#fffbeb;color:#92400e;font-weight:700;font-size:0.82rem;cursor:pointer;">
+      <span style="width:9px;height:9px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
+      চলমান ছুটির আবেদন (${toBnNumber(wf.totalActiveLeaves)}টি)
+    </button>`);
+  }
+  if (badges.length === 0) return "";
+  return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">${badges.join("")}</div>`;
+}
+
+function renderLeaveHistoryCard(wf) {
+  if (!wf || !Array.isArray(wf.leaveHistory)) return "";
+  const statusPill = (st, label) => {
+    const cls = ["pending_teacher", "pending_mushref"].includes(st)
+      ? "warn"
+      : st === "rejected"
+        ? "danger"
+        : "";
+    return `<span class="status-tag ${cls}">${escapeHtml(label)}</span>`;
+  };
+  return `
+    <div class="section-card" style="margin-top:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <h3 style="margin:0;">ছুটি ও গেট পাস লগ হিস্ট্রি (স্থায়ী রেকর্ড)</h3>
+        <select id="leaveHistRangeSel" style="padding:5px 8px;border:1px solid var(--border);border-radius:8px;font-size:0.8rem;background:#fff;">
+          <option value="30">গত ১ মাস (৩০ দিন)</option>
+          <option value="180" selected>গত ৬ মাস</option>
+          <option value="365">গত ১ বছর</option>
+          <option value="all">সব রেকর্ড</option>
+        </select>
+      </div>
+      <div id="leaveHistBody"></div>
+    </div>
+  `;
+}
+
+function bindLeaveHistoryFilter(wf) {
+  const sel = el("leaveHistRangeSel");
+  const body = el("leaveHistBody");
+  if (!sel || !body || !wf) return;
+  const draw = () => {
+    const val = sel.value;
+    const now = new Date();
+    const rows = wf.leaveHistory.filter((r) => {
+      if (val === "all" || !r.date) return true;
+      const days = Number(val) || 180;
+      const dt = new Date(r.date + "T00:00:00");
+      if (isNaN(dt.getTime())) return true;
+      return (now - dt) / (1000 * 60 * 60 * 24) <= days;
+    });
+    if (rows.length === 0) {
+      body.innerHTML = `<div class="state-box" style="padding:10px;">এই সময়ে কোনো ছুটি বা গেট পাসের হিস্ট্রি নেই।</div>`;
+      return;
+    }
+    body.innerHTML = `<ul class="data-list">${rows.slice(0, 50).map((l) => {
+      const cls = ["pending_teacher", "pending_mushref", "approved_for_gate", "approved"].includes(l.status)
+        ? "warn"
+        : l.status === "rejected"
+          ? "danger"
+          : "";
+      return `<li>
+        <div>
+          <strong>${escapeHtml(l.studentName)}</strong>
+          <div style="color:var(--text-muted);font-size:0.78rem;">${escapeHtml(l.date || "")}${l.returnDate ? " → " + escapeHtml(l.returnDate) : ""}${l.reason ? " • " + escapeHtml(l.reason) : ""}</div>
+        </div>
+        <span class="status-tag ${cls}">${escapeHtml(l.statusLabel)}</span>
+      </li>`;
+    }).join("")}</ul>`;
+  };
+  sel.onchange = draw;
+  draw();
+}
+
+let _notifTimer = null;
+function startNotificationPolling() {
+  if (_notifTimer) clearInterval(_notifTimer);
+  _notifTimer = setInterval(() => {
+    if (state.session) refreshNotifications();
+  }, 45000);
+}
+
 async function refreshNotifications() {
   const badge = el("notifBadge");
   const listEl = el("notifList");
+  if (!state.session) return;
   try {
     const items = await fetchNotificationsForSession(state.session);
     if (items.length > 0) {
       badge.textContent = toBnNumber(items.length);
       badge.classList.remove("hidden");
       listEl.innerHTML = items
-        .map(
-          (n) => `<div class="dropdown-item"><strong>${escapeHtml(n.title || "বিজ্ঞপ্তি")}</strong><br><small style="color:var(--text-muted)">${escapeHtml(n.body || "")}</small></div>`
-        )
+        .map((n, idx) => {
+          const dotColor = n.tone === "red" ? "#dc2626" : n.tone === "yellow" ? "#f59e0b" : "#059669";
+          const bgTint = n.tone === "red" ? "#fef2f2" : n.tone === "yellow" ? "#fffbeb" : "#ffffff";
+          return `<div class="dropdown-item" data-notif-idx="${idx}" data-notif-route="${escapeHtml(n.route || "")}" style="cursor:${n.route ? "pointer" : "default"};background:${bgTint};border-left:3px solid ${dotColor};margin-bottom:4px;border-radius:6px;">
+            <strong style="display:flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${dotColor};display:inline-block;"></span>${escapeHtml(n.title || "বিজ্ঞপ্তি")}</strong>
+            <small style="color:var(--text-muted)">${escapeHtml(n.body || "")}</small>
+          </div>`;
+        })
         .join("");
+      listEl.querySelectorAll("[data-notif-route]").forEach((row) => {
+        const route = row.getAttribute("data-notif-route");
+        if (route) {
+          row.onclick = () => {
+            el("notifMenu").classList.add("hidden");
+            navigateTo(route);
+          };
+        }
+      });
     } else {
       badge.classList.add("hidden");
       listEl.innerHTML = `<div class="state-box" style="padding:10px;">নতুন কোনো নোটিফিকেশন নেই।</div>`;
@@ -277,15 +404,45 @@ async function renderDashboardView() {
   try {
     let html = "";
     const pk = state.panelKey;
+    const wf = await loadLiveWorkflowBadges(state.session).catch(() => null);
+    const liveStrip = renderLiveBadgesStrip(wf, pk);
+    const showHistory = ["admin", "teacher", "mushref", "gatekeeper"].includes(pk);
 
     if (pk === "admin") {
       const data = await loadAdminDashboard(state.session);
+      const acct = data.accountSummary || { totalAccounts: 0, activeAccounts: 0, pendingAccounts: 0, byRole: {} };
+      const roleRows = [
+        ["super_admin", "সুপার অ্যাডমিন"],
+        ["admin", "অ্যাডমিন"],
+        ["teacher", "শিক্ষক (Teacher)"],
+        ["guardian", "অভিভাবক (Guardian)"],
+        ["accountant", "হিসাবরক্ষক (Accountant)"],
+        ["mushref", "মুশরেফ (Mushrif)"],
+        ["gatekeeper", "গেটকিপার (Gatekeeper)"],
+      ];
       html = `
         <div class="page-head">
           <div><h1>অ্যাডমিন ড্যাশবোর্ড</h1><p>কেন্দ্রীয় নিয়ন্ত্রণ ব্যবস্থা (লাইভ Firestore)</p></div>
           <span class="role-pill">🛡️ ${escapeHtml(roleLabel)}</span>
         </div>
+        ${liveStrip}
         ${renderKpis(data.kpis)}
+        <div class="section-card" style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="margin:0;">প্যানেলভিত্তিক অ্যাকাউন্ট সংখ্যা (লাইভ)</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="dashGoUsersBtn">ব্যবহারকারী ও রোল দেখুন</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
+            ${roleRows.map(([rk, label]) => {
+              const info = (acct.byRole && acct.byRole[rk]) || { total: 0, active: 0, pending: 0 };
+              return `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff;">
+                <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(label)}</div>
+                <div style="font-size:1.25rem;font-weight:700;color:var(--emerald-900);margin:2px 0;">${toBnNumber(info.active)} <span style="font-size:0.75rem;font-weight:500;color:var(--text-muted);">সক্রিয়</span></div>
+                <div style="font-size:0.72rem;color:${info.pending > 0 ? "var(--warning)" : "var(--text-muted)"};">মোট ${toBnNumber(info.total)} • পেন্ডিং ${toBnNumber(info.pending)}</div>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
         <div class="panel-grid">
           <div class="section-card">
             <h3>সাম্প্রতিক নোটিশ</h3>
@@ -301,6 +458,7 @@ async function renderDashboardView() {
       const data = await loadTeacherDashboard(state.session);
       html = `
         <div class="page-head"><div><h1>শিক্ষক ড্যাশবোর্ড</h1><p>নিজের ক্লাস, রুটিন, উপস্থিতি ও পাঠদানের সারসংক্ষেপ</p></div><span class="role-pill">👨‍🏫 ${escapeHtml(roleLabel)}</span></div>
+        ${liveStrip}
         ${renderKpis(data.kpis)}
         <div class="panel-grid">
           <div class="section-card"><h3>সাম্প্রতিক পাঠ ও অগ্রগতি</h3>${renderListOrEmpty(data.lessons, (l) => `<li><div><strong>${escapeHtml(l.title || "পাঠ")}</strong><div style="color:var(--text-muted);font-size:0.8rem;">${escapeHtml(l.dueDate || "")}</div></div><span class="status-tag">পাঠ</span></li>`, "কোনো পাঠ রেকর্ড পাওয়া যায়নি।")}</div>
@@ -331,6 +489,7 @@ async function renderDashboardView() {
       const data = await loadMushrefDashboard(state.session);
       html = `
         <div class="page-head"><div><h1>মুশরেফ ড্যাশবোর্ড</h1><p>আবাসিক শিক্ষার্থী, রুম/সিট, খাবার ও ছুটির আবেদন</p></div><span class="role-pill">🏠 ${escapeHtml(roleLabel)}</span></div>
+        ${liveStrip}
         ${renderKpis(data.kpis)}
         <div class="panel-grid">
           <div class="section-card"><h3>অপেক্ষমাণ ছুটির আবেদন</h3>${renderListOrEmpty(data.leaves, (l) => `<li><div><strong>${escapeHtml(l.studentName || l.studentId || "শিক্ষার্থী")}</strong><div style="color:var(--text-muted);font-size:0.8rem;">${escapeHtml(l.outDate || "")} → ${escapeHtml(l.returnDate || "")}</div></div><span class="status-tag warn">অপেক্ষমাণ</span></li>`, "কোনো অপেক্ষমাণ ছুটির আবেদন নেই।")}</div>
@@ -341,6 +500,7 @@ async function renderDashboardView() {
       const data = await loadGatekeeperDashboard(state.session);
       html = `
         <div class="page-head"><div><h1>গেটকিপার ড্যাশবোর্ড</h1><p>শিক্ষার্থী প্রবেশ/বাহির, অনুমোদিত ছুটি ও ভিজিটর রেজিস্টার</p></div><span class="role-pill">🚪 ${escapeHtml(roleLabel)}</span></div>
+        ${liveStrip}
         ${renderKpis(data.kpis)}
         <div class="panel-grid">
           <div class="section-card"><h3>অনুমোদিত ছুটির তালিকা (গেট পাস)</h3>${renderListOrEmpty(data.approvedLeaves, (l) => `<li><div><strong>${escapeHtml(l.studentName || l.studentId || "শিক্ষার্থী")}</strong><div style="color:var(--text-muted);font-size:0.8rem;">পাস: ${escapeHtml(l.gatePassId || "ইস্যুকৃত")}</div></div><span class="status-tag gold">অনুমোদিত</span></li>`, "বর্তমানে কোনো অনুমোদিত গেট পাস নেই।")}</div>
@@ -349,7 +509,13 @@ async function renderDashboardView() {
       `;
     }
 
-    el("contentArea").innerHTML = html;
+    el("contentArea").innerHTML = html + (showHistory ? renderLeaveHistoryCard(wf) : "");
+    const goUsersBtn = el("dashGoUsersBtn");
+    if (goUsersBtn) goUsersBtn.onclick = () => navigateTo("admin_users");
+    el("contentArea").querySelectorAll("[data-wf-route]").forEach((btn) => {
+      btn.onclick = () => navigateTo(btn.getAttribute("data-wf-route"));
+    });
+    if (showHistory) bindLeaveHistoryFilter(wf);
   } catch (err) {
     renderError(title, err);
   }
@@ -449,6 +615,7 @@ function enterSession(session) {
   renderSidebar();
   renderBreadcrumb();
   refreshNotifications();
+  startNotificationPolling();
   renderDashboardView();
 }
 
