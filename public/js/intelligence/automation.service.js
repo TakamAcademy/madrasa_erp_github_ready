@@ -106,7 +106,6 @@ export async function listAutomations(institutionId, maxRows = 100) {
   const q = query(
     collection(db, "automations"),
     where("institutionId", "==", institutionId),
-    orderBy("createdAt", "desc"),
     limit(maxRows)
   );
   const snap = await getDocs(q);
@@ -163,7 +162,6 @@ export async function listAutomationExecutions(institutionId, maxRows = 50) {
   const q = query(
     collection(db, "automation_executions"),
     where("institutionId", "==", institutionId),
-    orderBy("executedAt", "desc"),
     limit(maxRows)
   );
   const snap = await getDocs(q);
@@ -174,7 +172,6 @@ export async function listAutomationErrors(institutionId, maxRows = 50) {
   const q = query(
     collection(db, "automation_errors"),
     where("institutionId", "==", institutionId),
-    orderBy("createdAt", "desc"),
     limit(maxRows)
   );
   const snap = await getDocs(q);
