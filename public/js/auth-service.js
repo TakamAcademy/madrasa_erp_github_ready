@@ -63,7 +63,7 @@ export async function selfRegister({ email, password, displayName, phone = "", i
 }
 
 /**
- * Standard Email/Password Login with claim + status verification.
+ * Standard Email/Password Login with claim + Firestore profile verification.
  */
 export async function loginWithEmail(email, password) {
   const { auth, db } = initFirebase();
@@ -83,8 +83,8 @@ export async function loginWithEmail(email, password) {
     email: cred.user.email,
     role: tokenResult.claims.role || profile?.role,
     institutionId: tokenResult.claims.institutionId || profile?.institutionId,
-    assignedClassIds: tokenResult.claims.assignedClassIds || [],
-    linkedStudentIds: tokenResult.claims.linkedStudentIds || [],
+    assignedClassIds: tokenResult.claims.assignedClassIds || profile?.assignedClassIds || [],
+    linkedStudentIds: tokenResult.claims.linkedStudentIds || profile?.linkedStudentIds || [],
     profile,
   };
 }
@@ -105,19 +105,28 @@ export function canAccessPanel(userRole, panelKey) {
 }
 
 export function watchAuthSession(callback) {
-  const { auth } = initFirebase();
+  const { auth, db } = initFirebase();
   return onAuthStateChanged(auth, async (user) => {
     if (!user) {
       callback(null);
       return;
     }
     const tokenResult = await user.getIdTokenResult();
+    let profile = null;
+    try {
+      const profileSnap = await getDoc(doc(db, "users", user.uid));
+      profile = profileSnap.exists() ? profileSnap.data() : null;
+    } catch { /* ignore */ }
+
     callback({
       uid: user.uid,
       email: user.email,
-      role: tokenResult.claims.role || null,
-      institutionId: tokenResult.claims.institutionId || null,
-      accountStatus: tokenResult.claims.accountStatus || "pending",
+      role: tokenResult.claims.role || profile?.role || null,
+      institutionId: tokenResult.claims.institutionId || profile?.institutionId || null,
+      accountStatus: tokenResult.claims.accountStatus || profile?.status || "pending",
+      assignedClassIds: tokenResult.claims.assignedClassIds || profile?.assignedClassIds || [],
+      linkedStudentIds: tokenResult.claims.linkedStudentIds || profile?.linkedStudentIds || [],
+      profile,
     });
   });
 }
@@ -152,4 +161,5 @@ export async function callBootstrapSuperAdmin(payload) {
   const res = await fn(payload);
   return res.data;
 }
+
 export const sendPasswordReset = requestPasswordReset;
