@@ -37,3 +37,4 @@ export async function logAuditEvent({
   });
   return ref.id;
 }
+export const writeAuditLog = logAuditEvent;
