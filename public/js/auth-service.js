@@ -152,3 +152,4 @@ export async function callBootstrapSuperAdmin(payload) {
   const res = await fn(payload);
   return res.data;
 }
+export const sendPasswordReset = requestPasswordReset;
