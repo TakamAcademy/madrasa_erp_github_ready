@@ -3,6 +3,15 @@
  */
 import { isFirebaseConfigured } from "./firebase-config.js";
 import {
+  isBiometricSupported,
+  isBiometricEnabled,
+  isBiometricLocked,
+  markBiometricLocked,
+  enableBiometricLock,
+  disableBiometricLock,
+  unlockWithBiometric,
+} from "./biometric-lock.js";
+import {
   loginWithEmail,
   selfRegister,
   logoutUser,
@@ -453,6 +462,9 @@ function bindEvents() {
       btn.textContent = "যাচাই হচ্ছে...";
       const session = await loginWithEmail(el("loginIdentifier").value.trim(), el("loginPassword").value);
       enterSession(session);
+    if (isBiometricLocked() && el("bioLockOverlay")) {
+      el("bioLockOverlay").classList.remove("hidden");
+    }
     } catch (err) {
       const msg = String(err.message || "");
       if (msg.includes("pending")) showAuthAlert("আপনার অ্যাকাউন্টটি এখনো Pending অবস্থায় আছে। অ্যাডমিন অনুমোদনের পর লগইন করুন।", "warning");
@@ -534,6 +546,55 @@ function bindEvents() {
     el("profileMenu").classList.add("hidden");
   };
 
+
+  // Fingerprint Quick-Lock / Unlock wiring
+  const bioBtn = el("bioLockBtn");
+  const bioOverlay = el("bioLockOverlay");
+  const bioUnlockBtn = el("bioUnlockBtn");
+  const bioFallbackLogoutBtn = el("bioFallbackLogoutBtn");
+  if (bioBtn) {
+    const syncBioLabel = () => {
+      bioBtn.textContent = isBiometricEnabled() ? "🔒 লক করুন" : "👆 ফিঙ্গারপ্রিন্ট";
+    };
+    syncBioLabel();
+    bioBtn.onclick = async () => {
+      if (!isBiometricSupported()) {
+        alert("এই ব্রাউজার/ডিভাইসে ফিঙ্গারপ্রিন্ট সাপোর্ট পাওয়া যায়নি।");
+        return;
+      }
+      if (!isBiometricEnabled()) {
+        try {
+          await enableBiometricLock(state.session?.email || "user@madrasa.org");
+          syncBioLabel();
+          alert("ফিঙ্গারপ্রিন্ট লক চালু হয়েছে! এখন থেকে 🔒 চাপলেই লক/আনলক করতে পারবেন।");
+        } catch (err) {
+          alert(`ফিঙ্গারপ্রিন্ট চালু করা যায়নি: ${err.message}`);
+        }
+      } else {
+        markBiometricLocked(true);
+        if (bioOverlay) bioOverlay.classList.remove("hidden");
+      }
+    };
+    if (bioUnlockBtn) {
+      bioUnlockBtn.onclick = async () => {
+        try {
+          await unlockWithBiometric();
+          if (bioOverlay) bioOverlay.classList.add("hidden");
+        } catch (err) {
+          alert(`আনলক ব্যর্থ হয়েছে: ${err.message}`);
+        }
+      };
+    }
+    if (bioFallbackLogoutBtn) {
+      bioFallbackLogoutBtn.onclick = async () => {
+        await disableBiometricLock();
+        if (bioOverlay) bioOverlay.classList.add("hidden");
+        syncBioLabel();
+        doLogout();
+      };
+    }
+  }
+
   document.addEventListener("click", () => {
     el("notifMenu").classList.add("hidden");
     el("profileMenu").classList.add("hidden");
@@ -555,6 +616,9 @@ function init() {
       return;
     }
     enterSession(session);
+    if (isBiometricLocked() && el("bioLockOverlay")) {
+      el("bioLockOverlay").classList.remove("hidden");
+    }
   });
 }
 

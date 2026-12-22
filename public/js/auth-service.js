@@ -15,6 +15,7 @@ import {
   doc,
   setDoc,
   getDoc,
+  updateDoc,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
@@ -142,17 +143,48 @@ export async function adminCreateUser(payload) {
 }
 
 export async function adminApprovePendingUser(payload) {
-  const { functions } = initFirebase();
-  const fn = httpsCallable(functions, "approvePendingUser");
-  const res = await fn(payload);
-  return res.data;
+  const { functions, db, auth } = initFirebase();
+  try {
+    const fn = httpsCallable(functions, "approvePendingUser");
+    const res = await fn(payload);
+    return res.data;
+  } catch {
+    // Spark-plan fallback: direct Firestore update (secured by firestore.rules.spark)
+    const ref = doc(db, "users", payload.targetUid);
+    const updates = {
+      status: "active",
+      role: payload.role || "guardian",
+      institutionId: payload.institutionId || DEFAULT_INSTITUTION_ID,
+      updatedAt: serverTimestamp(),
+      updatedBy: auth.currentUser?.uid || "admin",
+    };
+    if (Array.isArray(payload.linkedStudentIds)) {
+      updates.linkedStudentIds = payload.linkedStudentIds;
+    }
+    await updateDoc(ref, updates);
+    return { ok: true, mode: "firestore_fallback" };
+  }
 }
 
 export async function adminUpdateUserRoleAndStatus(payload) {
-  const { functions } = initFirebase();
-  const fn = httpsCallable(functions, "updateUserRoleAndStatus");
-  const res = await fn(payload);
-  return res.data;
+  const { functions, db, auth } = initFirebase();
+  try {
+    const fn = httpsCallable(functions, "updateUserRoleAndStatus");
+    const res = await fn(payload);
+    return res.data;
+  } catch {
+    // Spark-plan fallback: direct Firestore update (secured by firestore.rules.spark)
+    const ref = doc(db, "users", payload.targetUid);
+    const updates = {
+      updatedAt: serverTimestamp(),
+      updatedBy: auth.currentUser?.uid || "admin",
+    };
+    if (payload.status) updates.status = payload.status;
+    if (payload.role) updates.role = payload.role;
+    if (Array.isArray(payload.linkedStudentIds)) updates.linkedStudentIds = payload.linkedStudentIds;
+    await updateDoc(ref, updates);
+    return { ok: true, mode: "firestore_fallback" };
+  }
 }
 
 export async function callBootstrapSuperAdmin(payload) {

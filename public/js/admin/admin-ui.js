@@ -379,23 +379,34 @@ export async function renderAdminUsersView(container, session) {
       <div class="section-card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>নাম</th><th>Email</th><th>Role</th><th>Status</th><th>অ্যাকশন</th></tr></thead>
+            <thead><tr><th>নাম</th><th>Email</th><th>Role</th><th>যুক্ত সন্তান (ID)</th><th>Status</th><th>অ্যাকশন</th></tr></thead>
             <tbody>
-              ${users.map((u) => `
+              ${users.map((u) => {
+                const uid = esc(u.uid || u.id || "");
+                const linked = Array.isArray(u.linkedStudentIds) ? u.linkedStudentIds.join(", ") : "";
+                const curRole = u.role || "guardian";
+                return `
                 <tr>
                   <td>${esc(u.displayName || "")}</td>
                   <td>${esc(u.email || "")}</td>
-                  <td><span class="status-tag gold">${esc(u.role)}</span></td>
+                  <td>
+                    <select class="inline-role-sel" data-role-select="${uid}" style="padding:4px 6px;border-radius:8px;border:1px solid var(--border);font-size:0.8rem;">
+                      ${["guardian","teacher","accountant","mushref","gatekeeper","admin","super_admin"].map((r) => `<option value="${r}" ${curRole === r ? "selected" : ""}>${r}</option>`).join("")}
+                    </select>
+                  </td>
+                  <td><small style="color:var(--text-muted);">${esc(linked || "—")}</small></td>
                   <td><span class="status-tag ${u.status === "pending" ? "warn" : u.status === "suspended" || u.status === "disabled" ? "danger" : ""}">${esc(u.status)}</span></td>
                   <td class="action-cell">
-                    ${u.status === "pending" ? `<button type="button" class="btn btn-primary btn-sm" style="width:auto;" data-approve="${esc(u.uid)}" data-role="${esc(u.role)}">অনুমোদন দিন</button>` : ""}
-                    <button type="button" class="btn btn-outline btn-sm" data-status="${esc(u.uid)}" data-next="active">Active</button>
-                    <button type="button" class="btn btn-outline btn-sm" data-status="${esc(u.uid)}" data-next="suspended">Suspend</button>
-                    <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger)" data-status="${esc(u.uid)}" data-next="disabled">Disable</button>
+                    ${u.status === "pending" ? `<button type="button" class="btn btn-primary btn-sm" style="width:auto;" data-approve="${uid}" data-role="${esc(curRole)}">অনুমোদন দিন</button>` : ""}
+                    <button type="button" class="btn btn-outline btn-sm" data-save-role="${uid}">Role সেভ</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-link-students="${uid}" data-current-linked="${esc(linked)}">সন্তান ID</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-status="${uid}" data-next="active">Active</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-status="${uid}" data-next="suspended">Suspend</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger)" data-status="${uid}" data-next="disabled">Disable</button>
                     <button type="button" class="btn btn-outline btn-sm" data-reset="${esc(u.email)}">Reset</button>
                   </td>
-                </tr>
-              `).join("")}
+                </tr>`;
+              }).join("")}
             </tbody>
           </table>
         </div>
@@ -444,13 +455,56 @@ export async function renderAdminUsersView(container, session) {
 
     container.querySelectorAll("[data-approve]").forEach((b) => {
       b.onclick = async () => {
+        const uid = b.dataset.approve;
+        const sel = container.querySelector(`[data-role-select="${uid}"]`);
+        const chosenRole = sel ? sel.value : (b.dataset.role || "guardian");
         try {
           await adminApprovePendingUser({
-            targetUid: b.dataset.approve,
+            targetUid: uid,
             institutionId: session.institutionId,
-            role: b.dataset.role || "guardian",
+            role: chosenRole,
           });
-          showToast("অ্যাকাউন্ট অনুমোদন সম্পন্ন হয়েছে।");
+          showToast(`অ্যাকাউন্ট অনুমোদন সম্পন্ন (${chosenRole})।`);
+          renderAdminUsersView(container, session);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      };
+    });
+
+    container.querySelectorAll("[data-save-role]").forEach((b) => {
+      b.onclick = async () => {
+        const uid = b.dataset.saveRole;
+        const sel = container.querySelector(`[data-role-select="${uid}"]`);
+        const chosenRole = sel ? sel.value : "guardian";
+        try {
+          await adminUpdateUserRoleAndStatus({
+            targetUid: uid,
+            institutionId: session.institutionId,
+            role: chosenRole,
+          });
+          showToast(`Role '${chosenRole}' সেভ হয়েছে।`);
+          renderAdminUsersView(container, session);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      };
+    });
+
+    container.querySelectorAll("[data-link-students]").forEach((b) => {
+      b.onclick = async () => {
+        const uid = b.dataset.linkStudents;
+        const cur = b.dataset.currentLinked || "";
+        const val = prompt("ছাত্রের Document ID লিখুন (একাধিক হলে কমা দিয়ে দিন):", cur);
+        if (val === null) return;
+        const ids = val.split(",").map((x) => x.trim()).filter(Boolean);
+        try {
+          await adminUpdateUserRoleAndStatus({
+            targetUid: uid,
+            institutionId: session.institutionId,
+            linkedStudentIds: ids,
+          });
+          showToast("যুক্ত সন্তানের ID আপডেট হয়েছে।");
           renderAdminUsersView(container, session);
         } catch (err) {
           showToast(err.message, "error");

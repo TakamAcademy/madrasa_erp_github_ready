@@ -512,7 +512,7 @@ export async function reviewLeaveForwardToAdmin(session, leaveId, remarks, decis
     throw new Error("কেবল pending_mushref অবস্থার আবেদন মুশরেফ যাচাই করতে পারবেন।");
   }
 
-  const nextStatus = decision === "reject" ? "rejected" : "pending_admin";
+  const nextStatus = decision === "reject" ? "rejected" : "approved_for_gate";
   await updateDoc(ref, {
     status: nextStatus,
     mushrefRemarks: String(remarks || "").trim(),

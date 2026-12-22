@@ -334,7 +334,7 @@ export async function submitLeaveApplication(session, payload) {
   if (payload.endDate < payload.startDate) throw new Error("শেষের তারিখ শুরুর তারিখের আগে হতে পারবে না।");
   if (!String(payload.reason || "").trim()) throw new Error("ছুটির কারণ উল্লেখ করুন।");
 
-  const initialStatus = payload.isResidential ? "pending_mushref" : "pending_admin";
+  const initialStatus = "pending_teacher";
   const docRef = await addDoc(collection(db, "leave_requests"), {
     institutionId: instId,
     studentId: payload.studentId,

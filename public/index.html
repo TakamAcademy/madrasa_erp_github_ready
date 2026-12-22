@@ -100,6 +100,7 @@
         </div>
 
         <div class="topbar-right">
+          <button type="button" id="bioLockBtn" class="quick-bio-btn" title="ফিঙ্গারপ্রিন্ট লক">🔒 ফিঙ্গারপ্রিন্ট</button>
           <div class="dropdown">
             <button type="button" id="notifBtn" class="icon-btn" aria-label="নোটিফিকেশন">
               🔔
@@ -129,10 +130,26 @@
       </header>
 
       <main id="contentArea" class="content"></main>
+      <footer class="islamic-footer">
+        <div class="bismillah">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</div>
+        <div class="footer-pill">✦ সফটওয়্যার ডেভেলপার ও নির্মাতা ✦</div>
+        <div class="footer-name">মাদ্রাসা ম্যানেজমেন্ট ERP</div>
+        <div class="footer-meta">ওস্তাদ আবু ত্বহা মুহাম্মদ সাইফুল ইসলাম • শিক্ষক : মাদ্রাসাতুল হাদীস</div>
+        <div class="footer-copy">© ২০২৬ মাদ্রাসাতুল হাদিস, ৯৪ কাজী আলাউদ্দিন রোড, নাজির বাজার, ঢাকা</div>
+      </footer>
     </div>
   </div>
 
   <script type="module" src="./js/app.js"></script>
   <script type="module" src="./js/pwa-manager.js"></script>
+  <div id="bioLockOverlay" class="bio-lock-overlay hidden">
+    <div class="bio-lock-card">
+      <div style="font-size:2.8rem;margin-bottom:8px;">🔒</div>
+      <h2 style="margin:0 0 6px;color:#fde68a;">মাদ্রাসা ERP লক করা আছে</h2>
+      <p style="margin:0 0 18px;font-size:0.88rem;color:#d1fae5;">চালিয়ে যেতে আপনার মোবাইলের ফিঙ্গারপ্রিন্ট দিন।</p>
+      <button type="button" id="bioUnlockBtn" class="btn btn-gold" style="width:100%;margin-bottom:10px;">👆 ফিঙ্গারপ্রিন্ট দিয়ে খুলুন</button>
+      <button type="button" id="bioFallbackLogoutBtn" class="btn btn-outline" style="width:100%;color:#fff;border-color:rgba(255,255,255,0.4);">পাসওয়ার্ড দিয়ে লগইন করুন</button>
+    </div>
+  </div>
 </body>
 </html>

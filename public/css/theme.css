@@ -822,3 +822,111 @@ th {
 .toast { padding: 11px 16px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; color: #fff; box-shadow: var(--shadow-lg); }
 .toast-success { background: var(--emerald-800); border-left: 4px solid var(--gold-400); }
 .toast-error { background: var(--danger); }
+
+
+/* v1.2 Colorful Dashboard Upgrade */
+.kpi-card {
+  border-top-width: 4px !important;
+  border-radius: 18px !important;
+  box-shadow: 0 4px 16px rgba(6, 78, 59, 0.08) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(6, 78, 59, 0.12) !important;
+}
+.kpi-grid .kpi-card:nth-child(6n+1) { border-top-color: #0b6e4f !important; }
+.kpi-grid .kpi-card:nth-child(6n+1) .kpi-value { color: #0b6e4f; }
+.kpi-grid .kpi-card:nth-child(6n+2) { border-top-color: #4f46e5 !important; }
+.kpi-grid .kpi-card:nth-child(6n+2) .kpi-value { color: #3730a3; }
+.kpi-grid .kpi-card:nth-child(6n+3) { border-top-color: #0284c7 !important; }
+.kpi-grid .kpi-card:nth-child(6n+3) .kpi-value { color: #0369a1; }
+.kpi-grid .kpi-card:nth-child(6n+4) { border-top-color: #d97706 !important; }
+.kpi-grid .kpi-card:nth-child(6n+4) .kpi-value { color: #b45309; }
+.kpi-grid .kpi-card:nth-child(6n+5) { border-top-color: #e11d48 !important; }
+.kpi-grid .kpi-card:nth-child(6n+5) .kpi-value { color: #be123c; }
+.kpi-grid .kpi-card:nth-child(6n+6) { border-top-color: #7c3aed !important; }
+.kpi-grid .kpi-card:nth-child(6n+6) .kpi-value { color: #6d28d9; }
+
+.quick-bio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(135deg, #065f46, #047857);
+  color: #fef3c7;
+  border: 1px solid #d97706;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.quick-bio-btn:hover { opacity: 0.92; }
+
+.islamic-footer {
+  margin: 22px 16px 26px;
+  background: linear-gradient(160deg, #042f22, #064e3b);
+  color: #ecfdf5;
+  border-radius: 20px;
+  padding: 22px 16px;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(4, 47, 34, 0.18);
+  border-top: 3px solid #dfb54f;
+}
+.islamic-footer .bismillah {
+  font-size: 1.55rem;
+  color: #f3d27a;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+.islamic-footer .footer-pill {
+  display: inline-block;
+  border: 1px solid rgba(223, 181, 79, 0.65);
+  color: #fde68a;
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 0.78rem;
+  margin-bottom: 10px;
+}
+.islamic-footer .footer-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+.islamic-footer .footer-meta {
+  font-size: 0.8rem;
+  color: #a7f3d0;
+  line-height: 1.6;
+}
+.islamic-footer .footer-copy {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.76rem;
+  color: #d1fae5;
+}
+
+.bio-lock-overlay {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(160deg, #042f22, #064e3b);
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  padding: 24px;
+  text-align: center;
+}
+.bio-lock-overlay.hidden { display: none; }
+.bio-lock-card {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(223, 181, 79, 0.45);
+  border-radius: 22px;
+  padding: 28px 22px;
+  max-width: 340px;
+  width: 100%;
+}
