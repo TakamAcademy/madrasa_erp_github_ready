@@ -54,6 +54,7 @@ export const PANEL_NAVIGATION = Object.freeze({
     },
     { id: "notices", label: "নোটিশ ও যোগাযোগ", icon: "📢", adminModule: "notices" },
     { id: "complaints", label: "অভিযোগ ব্যবস্থাপনা", icon: "⚠️", adminModule: "complaints" },
+    { id: "guardian_requests", label: "অভিভাবকের আবেদন", icon: "👨‍👩‍👦", adminSpecial: "guardian_requests" },
     { id: "admin_users", label: "ব্যবহারকারী ও রোল", icon: "🔐", adminSpecial: "users" },
     { id: "admin_reports", label: "রিপোর্ট ও অ্যানালিটিক্স", icon: "📈", adminSpecial: "reports" },
     { id: "admin_settings", label: "সিস্টেম সেটিংস", icon: "⚙️", adminSpecial: "settings" },
