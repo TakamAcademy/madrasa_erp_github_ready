@@ -34,6 +34,7 @@ import {
   renderAdminReportsView,
   renderAdminSettingsView,
 } from "./admin/admin-ui.js";
+import { renderGuardianRequestsView } from "./admin/guardian-requests-ui.js";
 import { renderTeacherModule } from "./teacher/teacher-ui.js";
 import { renderAccountantModule } from "./accountant/accountant-ui.js";
 import { renderGuardianModule } from "./guardian/guardian-ui.js";
@@ -372,9 +373,9 @@ async function navigateTo(itemId) {
     await renderAdminReportsView(content, state.session);
   } else if (state.panelKey === "admin" && item.adminSpecial === "settings") {
     await renderAdminSettingsView(content, state.session);
-  } else if (state.panelKey === "admin" && item.adminSpecial === "developer") {
-    await renderDeveloperBuilderView(content, state.session);
-  } else if (state.panelKey === "admin" && item.adminSpecial === "operations") {
+  } else if (state.panelKey === "admin" && item.adminSpecial === "guardian_requests") {
+    await renderGuardianRequestsView(content, state.session);
+  } else if (state.panelKey === "admin" && item.adminSpecial === "developer") {  } else if (state.panelKey === "admin" && item.adminSpecial === "operations") {
     await renderOperationsView(content, state.session);
   } else if (state.panelKey === "admin" && item.adminSpecial === "intelligence") {
     await renderIntelligencePanel(content, state.session);
