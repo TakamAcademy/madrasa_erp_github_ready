@@ -179,6 +179,33 @@ export async function listAttendanceRecords(session, classId = "", date = "") {
   return rows.filter((r) => !classId || r.classId === classId);
 }
 
+
+// ==================== TEACHER SELF ATTENDANCE ====================
+export async function saveTeacherSelfAttendance(session, state = "present", note = "") {
+  if (session.role !== "teacher") throw new Error("শুধু শিক্ষক নিজ হাজিরা দিতে পারবেন।");
+  const { db } = initFirebase();
+  const date = todayIsoDate();
+  const detId = `teacher_${session.uid}_${date}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const ref = doc(db, "attendance", detId);
+  await setDoc(ref, {
+    institutionId: session.institutionId, personType: "teacher", personId: session.uid,
+    teacherId: session.uid, teacherName: session.displayName || session.email || "শিক্ষক",
+    date, session: "full_day", state, remarks: String(note || ""),
+    recordedBy: session.uid, isDeleted: false, status: "active",
+    createdAt: serverTimestamp(), createdBy: session.uid, updatedAt: serverTimestamp(), updatedBy: session.uid,
+  }, { merge: true });
+  await logAuditEvent({ institutionId: session.institutionId, actorUid: session.uid, actorRole: session.role,
+    action: "TEACHER_SELF_ATTENDANCE", entityCollection: "attendance", entityId: detId,
+    summary: `Teacher self attendance ${state} on ${date}` });
+  clearDashboardCache();
+  return detId;
+}
+
+export async function loadTeacherSelfAttendance(session) {
+  const rows = await listInstDocs("attendance", session.institutionId, [where("personType", "==", "teacher"), where("personId", "==", session.uid)], 60);
+  return rows.sort((a,b) => String(b.date || "").localeCompare(String(a.date || "")));
+}
+
 // ==================== LESSON PLAN, TEACHING REPORT & HOMEWORK ====================
 export async function saveLessonRecord(session, payload) {
   assertClassAccess(session, payload.classId);

@@ -51,7 +51,10 @@ import { renderAccountantModule } from "./accountant/accountant-ui.js";
 import { renderGuardianModule } from "./guardian/guardian-ui.js";
 import { renderMushrifModule } from "./mushrif/mushrif-ui.js";
 import { renderGatekeeperModule } from "./gatekeeper/gatekeeper-ui.js";
+import { renderPanelConnections } from "./panel-connections-ui.js";
+import { renderGovernanceFinance } from "./governance-finance-ui.js";
 import { renderDeveloperBuilderView } from "./developer/developer-builder-ui.js";
+import { loadSystemModulePanelAssignments } from "./developer/developer-builder.service.js";
 import { renderOperationsView } from "./operations/operations-ui.js";
 import { renderIntelligencePanel } from "./intelligence/intelligence-ui.js";
 import { renderGuardianPrayerView, renderStaffPrayerView } from "./prayer-tracker-ui.js";
@@ -61,6 +64,7 @@ const state = {
   panelKey: null,
   activeItemId: "dashboard",
   expandedMenus: new Set(["people_group", "academic", "finance"]),
+  modulePanelAccess: {},
 };
 
 const el = (id) => document.getElementById(id);
@@ -187,9 +191,25 @@ function renderBreadcrumb() {
   el("breadcrumb").innerHTML = parts.map((p, i) => (i === parts.length - 1 ? p : escapeHtml(p))).join(" / ");
 }
 
+function moduleKeyForNavItem(item) {
+  if (item.governanceFinance) return "governance_finance";
+  if (item.adminModule) return item.adminModule;
+  const map = { students:"students", attendance:"attendance", routines:"routines", lessons:"lessons", homework:"lessons", quran:"academic_records", marks:"marks", performance:"results", leave:"leave_requests", communication:"notices", reports:"reports", fees:"finance_overview", collect:"finance_overview", dues:"finance_overview", salaries:"finance_overview", donations:"finance_overview", expenses:"finance_overview", cashbook:"finance_overview", bank:"finance_overview", residential_exp:"residential", budget:"finance_overview", corrections:"finance_overview", profile:"teachers", dashboard:"" };
+  const token = item.teacherModule || item.accountantModule || item.guardianModule || item.mushrefModule || item.gatekeeperModule;
+  return map[token] || "";
+}
+function isModuleVisibleToPanel(item, panel) {
+  const key = moduleKeyForNavItem(item);
+  if (!key || !Object.prototype.hasOwnProperty.call(state.modulePanelAccess, key)) return true;
+  return state.modulePanelAccess[key].includes(panel);
+}
+
 function renderSidebar() {
   const navEl = el("sidebarNav");
-  const items = PANEL_NAVIGATION[state.panelKey] || [];
+  const items = (PANEL_NAVIGATION[state.panelKey] || []).map(item => {
+    if (!Array.isArray(item.children)) return item;
+    return { ...item, children: item.children.filter(child => isModuleVisibleToPanel(child, state.panelKey)) };
+  }).filter(item => isModuleVisibleToPanel(item, state.panelKey) && (!Array.isArray(item.children) || item.children.length > 0));
   navEl.innerHTML = "";
 
   items.forEach((item) => {
@@ -412,7 +432,11 @@ async function renderDashboardView() {
       const data = await loadAdminDashboard(state.session);
       const acct = data.accountSummary || { totalAccounts: 0, activeAccounts: 0, pendingAccounts: 0, byRole: {} };
       const roleRows = [
-        ["super_admin", "সুপার অ্যাডমিন"],
+        ["developer", "ডেভেলপার"],
+        ["super_admin", "পুরোনো সুপার অ্যাডমিন"],
+        ["president", "সভাপতি"],
+        ["secretary", "সাধারণ সম্পাদক"],
+        ["treasurer", "কোষাধ্যক্ষ"],
         ["admin", "অ্যাডমিন"],
         ["teacher", "শিক্ষক (Teacher)"],
         ["guardian", "অভিভাবক (Guardian)"],
@@ -454,6 +478,19 @@ async function renderDashboardView() {
           </div>
         </div>
       `;
+    } else if (["developer", "president", "secretary", "treasurer"].includes(pk)) {
+      const roleDescriptions = {
+        developer: "সকল প্যানেল, অ্যাকাউন্ট, রোল, পারমিশন ও সিস্টেম নিরাপত্তার সর্বোচ্চ নিয়ন্ত্রণ।",
+        president: "প্রতিষ্ঠানের সার্বিক অগ্রগতি ও গুরুত্বপূর্ণ কার্যক্রম পর্যবেক্ষণ।",
+        secretary: "প্রশাসনিক কার্যক্রম, নোটিশ ও সমন্বয় ব্যবস্থাপনা।",
+        treasurer: "প্রতিষ্ঠানের বাজেট, আয়-ব্যয় ও আর্থিক প্রতিবেদন পর্যবেক্ষণ।",
+      };
+      html = `
+        <div class="page-head"><div><h1>${escapeHtml(roleLabel)} ড্যাশবোর্ড</h1><p>${escapeHtml(roleDescriptions[pk])}</p></div><span class="role-pill">🔐 ${escapeHtml(roleLabel)}</span></div>
+        ${liveStrip}
+        <div class="section-card"><h3>আপনার প্যানেল</h3><p>আপনার নির্ধারিত দায়িত্ব ও অনুমতি অনুযায়ী মেনু থেকে কার্যক্রম পরিচালনা করুন।</p>
+        ${pk === "developer" ? '<p><strong>সতর্কতা:</strong> অ্যাকাউন্ট/রোল পরিবর্তন ও সিস্টেম কনফিগারেশন কেবল Developer কর্তৃক অনুমোদিত হবে।</p>' : ""}
+        </div>`;
     } else if (pk === "teacher") {
       const data = await loadTeacherDashboard(state.session);
       html = `
@@ -551,15 +588,28 @@ async function navigateTo(itemId) {
     return;
   }
 
+  const { item } = findNavItemById(state.panelKey, itemId);
+  if (item && !isModuleVisibleToPanel(item, state.panelKey)) {
+    el("contentArea").innerHTML = `<div class="section-card"><div class="state-box error">এই মডিউলটি বর্তমানে আপনার প্যানেলে প্রদর্শনের জন্য অনুমোদিত নয়।</div></div>`;
+    return;
+  }
   state.activeItemId = itemId;
   closeMobileSidebar();
   renderSidebar();
   renderBreadcrumb();
-
-  const { item } = findNavItemById(state.panelKey, itemId);
   const content = el("contentArea");
 
-  if (state.panelKey === "teacher" && item?.teacherSpecial === "prayer") {
+  if (item?.governanceFinance) {
+    await renderGovernanceFinance(content, state.session);
+  } else if (item?.panelSpecial === "connections") {
+    renderPanelConnections(content, state.panelKey);
+  } else if (state.panelKey === "developer" && item?.adminSpecial === "developer") {
+    await renderDeveloperBuilderView(content, state.session);
+  } else if (state.panelKey === "developer" && item?.adminSpecial === "users") {
+    await renderAdminUsersView(content, state.session);
+  } else if (state.panelKey === "developer" && item?.adminSpecial === "reports") {
+    await renderAdminReportsView(content, state.session);
+  } else if (state.panelKey === "teacher" && item?.teacherSpecial === "prayer") {
     await renderStaffPrayerView(content, state.session);
   } else if (state.panelKey === "teacher") {
     await renderTeacherModule(content, item?.teacherModule || "dashboard", state.session);
@@ -614,6 +664,7 @@ function enterSession(session) {
   syncInstitutionBranding(session.institutionId);
   renderSidebar();
   renderBreadcrumb();
+  loadSystemModulePanelAssignments(session).then(map => { state.modulePanelAccess = map || {}; renderSidebar(); }).catch(() => {});
   refreshNotifications();
   startNotificationPolling();
   renderDashboardView();

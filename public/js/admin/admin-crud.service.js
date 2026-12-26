@@ -321,3 +321,63 @@ export function printMarksheetHtml(result, instName = "মাদ্রাসা 
     </div></body></html>`);
   w.document.close();
 }
+
+
+// পরীক্ষামূলক ডেটা: প্রতিটি সক্রিয় শ্রেণিতে সর্বোচ্চ ৫ জন Demo শিক্ষার্থী।
+export async function createDemoStudentsForAllClasses(session) {
+  if (!['developer','super_admin','admin'].includes(session.role)) throw new Error('এই কাজের অনুমতি নেই।');
+  const { db } = initFirebase();
+  const classes = await listModuleRecords('classes', session.institutionId);
+  const names = ['ডেমো শিক্ষার্থী ০১','ডেমো শিক্ষার্থী ০২','ডেমো শিক্ষার্থী ০৩','ডেমো শিক্ষার্থী ০৪','ডেমো শিক্ষার্থী ০৫'];
+  let created = 0;
+  for (const cl of classes) {
+    for (let i=0; i<5; i++) {
+      const id = `demo_${String(session.institutionId).replace(/[^a-zA-Z0-9_-]/g,'_')}_${String(cl.id).replace(/[^a-zA-Z0-9_-]/g,'_')}_${i+1}`;
+      const ref = doc(db, 'students', id);
+      const old = await getDoc(ref);
+      if (old.exists() && old.data().institutionId === session.institutionId) continue;
+      await setDoc(ref, { institutionId: session.institutionId, studentCode: `DEMO-${String(cl.id).slice(0,10)}-${String(i+1).padStart(2,'0')}`, name: names[i], fatherName: 'ডেমো অভিভাবক', motherName: 'ডেমো অভিভাবক', guardianPhone: '00000000000', department: cl.department || 'কিতাব', classId: cl.id, section: cl.section || '', rollNo: 900+i+1, isDemo: true, isResidential: false, admissionDate: new Date().toISOString().slice(0,10), status: 'active', isDeleted: false, createdBy: session.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      created++;
+    }
+  }
+  await logAuditEvent({ institutionId: session.institutionId, actorUid: session.uid, actorRole: session.role, action: 'CREATE_DEMO_STUDENTS', entityCollection: 'students', entityId: 'demo_seed', summary: `Created ${created} demo students across ${classes.length} classes` });
+  clearDashboardCache();
+  return { created, classes: classes.length };
+}
+
+// কিতাব/মক্তব বিভাগের জন্য পৃথক পরীক্ষামূলক রুটিন: ৮ ঘণ্টার উইন্ডো, ৪০ মিনিটের ৬টি পিরিয়ড।
+export async function createDemoDepartmentRoutines(session, department) {
+  if (!['developer','super_admin','admin'].includes(session.role)) throw new Error('এই কাজের অনুমতি নেই।');
+  const { db } = initFirebase();
+  const [teachers, classes, subjects, existing] = await Promise.all([
+    listModuleRecords('teachers', session.institutionId), listModuleRecords('classes', session.institutionId),
+    listModuleRecords('subjects', session.institutionId), listModuleRecords('routines', session.institutionId)
+  ]);
+  const daySlots = [
+    ['08:00','08:40'],['09:00','09:40'],['10:00','10:40'],['11:00','11:40'],['13:00','13:40'],['14:00','14:40']
+  ];
+  const days = ['শনিবার','রবিবার','সোমবার','মঙ্গলবার','বুধবার','বৃহস্পতিবার'];
+  let created = 0;
+  const normalizeDepartment = value => String(value || '').replace(/\s*বিভাগ\s*/g, '').trim();
+  for (const teacher of teachers.filter(t => normalizeDepartment(t.department) === normalizeDepartment(department) && t.status !== 'archived')) {
+    const assigned = Array.isArray(teacher.assignedClassIds) ? teacher.assignedClassIds : [];
+    const ownClasses = classes.filter(c => normalizeDepartment(c.department) === normalizeDepartment(department) && (assigned.length === 0 || assigned.includes(c.id) || assigned.includes(c.name)));
+    if (!ownClasses.length) continue;
+    const ownSubjects = subjects.filter(x => !x.teacherId || x.teacherId === teacher.userUid || x.teacherId === teacher.id);
+    for (const day of days) {
+      for (let i=0; i<6; i++) {
+        const cl = ownClasses[i % ownClasses.length];
+        const subject = ownSubjects.find(x => x.classId === cl.id) || ownSubjects[i % Math.max(1,ownSubjects.length)] || null;
+        const startTime = daySlots[i][0], endTime = daySlots[i][1];
+        const exists = existing.some(r => r.isDemoRoutine && r.institutionId === session.institutionId && r.teacherId === (teacher.userUid || teacher.id) && r.dayOfWeek === day && Number(r.periodNo) === i+1 && r.department === department);
+        if (exists) continue;
+        const ref = doc(collection(db, 'routines'));
+        await setDoc(ref, { institutionId: session.institutionId, department, classId: cl.id, dayOfWeek: day, periodNo: i+1, startTime, endTime, subjectId: subject?.id || subject?.name || 'ডেমো বিষয়', teacherId: teacher.userUid || teacher.id, teacherName: teacher.name || '', roomNo: `ডেমো-${i+1}`, isDemoRoutine: true, status: 'active', isDeleted: false, createdBy: session.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        created++;
+      }
+    }
+  }
+  await logAuditEvent({ institutionId: session.institutionId, actorUid: session.uid, actorRole: session.role, action: 'CREATE_DEMO_ROUTINES', entityCollection: 'routines', entityId: department, summary: `Created ${created} demo routine periods for ${department}` });
+  clearDashboardCache();
+  return { created, teachers: teachers.filter(t => normalizeDepartment(t.department) === normalizeDepartment(department)).length };
+}

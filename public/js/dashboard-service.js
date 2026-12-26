@@ -282,7 +282,7 @@ export async function loadAdminDashboard(session) {
     safeList("users", [where("institutionId", "==", instId), limit(1000)]).catch(() => []),
   ]);
 
-  const roleKeys = ["super_admin", "admin", "teacher", "guardian", "accountant", "mushref", "gatekeeper"];
+  const roleKeys = ["developer", "super_admin", "president", "secretary", "treasurer", "admin", "teacher", "guardian", "accountant", "mushref", "gatekeeper"];
   const byRole = {};
   roleKeys.forEach((rk) => { byRole[rk] = { total: 0, active: 0, pending: 0 }; });
   let totalAccounts = 0;
@@ -301,7 +301,7 @@ export async function loadAdminDashboard(session) {
       byRole[rk].pending += 1;
     }
   });
-  const staffRoles = ["super_admin", "admin", "accountant", "mushref", "gatekeeper"];
+  const staffRoles = ["developer", "super_admin", "president", "secretary", "treasurer", "admin", "accountant", "mushref", "gatekeeper"];
   const staffActive = staffRoles.reduce((acc, rk) => acc + byRole[rk].active, 0);
   const staffTotal = staffRoles.reduce((acc, rk) => acc + byRole[rk].total, 0);
   const staffPending = staffRoles.reduce((acc, rk) => acc + byRole[rk].pending, 0);
